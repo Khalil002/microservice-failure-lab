@@ -1,0 +1,76 @@
+name: failure-lab
+
+x-service-env: &service-env
+  PORT: "8000"
+  MONGODB_URI: mongodb://lab:${MONGO_PASSWORD:-local-only}@mongo:27017/lab?authSource=admin
+  FAULT_INJECTION: "true"
+
+services:
+  mongo:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: lab
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-local-only}
+    volumes:
+      - mongo-data:/data/db
+
+  create-ms:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: create-ms } }
+    environment: *service-env
+    depends_on: [mongo]
+
+  read-ms:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: read-ms } }
+    environment: *service-env
+    depends_on: [mongo]
+
+  update-ms:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: update-ms } }
+    environment: *service-env
+    depends_on: [mongo]
+
+  delete-ms:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: delete-ms } }
+    environment: *service-env
+    depends_on: [mongo]
+
+  log-ms:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: log-ms } }
+    environment: *service-env
+    depends_on: [mongo]
+
+  gateway:
+    build: { context: ., dockerfile: services/Dockerfile, args: { SERVICE: gateway } }
+    environment:
+      PORT: "8000"
+      CREATE_MS_URL: http://create-ms:8000
+      READ_MS_URL: http://read-ms:8000
+      UPDATE_MS_URL: http://update-ms:8000
+      DELETE_MS_URL: http://delete-ms:8000
+      LOG_MS_URL: http://log-ms:8000
+    # Fault controls have no authentication, so only this machine can reach them.
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: [create-ms, read-ms, update-ms, delete-ms, log-ms]
+
+  lab:
+    build:
+      context: .
+      dockerfile: sites/Dockerfile
+      args:
+        SITE: lab
+        VITE_REGISTRY_URL: ${REGISTRY_URL:-http://localhost:8089}
+    ports: ["127.0.0.1:8088:80"]
+    depends_on: [gateway]
+
+  registry:
+    build:
+      context: .
+      dockerfile: sites/Dockerfile
+      args:
+        SITE: registry
+        VITE_LAB_URL: ${LAB_URL:-http://localhost:8088}
+    ports: ["127.0.0.1:8089:80"]
+    depends_on: [gateway]
+
+volumes:
+  mongo-data:

@@ -1,0 +1,17 @@
+{
+  "name": "microservice-failure-lab",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "sites/*"
+  ],
+  "scripts": {
+    "test": "node --test \"packages/**/*.test.js\" \"services/**/*.test.js\" \"sites/*/test/*.test.ts\"",
+    "build": "npm run build -w lab -w registry"
+  }
+}
